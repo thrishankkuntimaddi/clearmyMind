@@ -6,8 +6,8 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Firebase](https://img.shields.io/badge/Firebase-Firestore-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
-[![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)](https://expressjs.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-a855f7)](LICENSE)
+[![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-a855f7)](#-license)
 [![Deployed on GitHub Pages](https://img.shields.io/badge/Deployed-GitHub%20Pages-24292e?logo=github)](https://thrishankkuntimaddi.github.io/clearmyMind)
 
 ---
@@ -28,7 +28,7 @@ Most note-taking apps are too heavy. ClearMyMind is purpose-built to be instantl
 
 🔗 **[https://thrishankkuntimaddi.github.io/clearmyMind](https://thrishankkuntimaddi.github.io/clearmyMind)**
 
-> Deployed on **GitHub Pages** (client) with an **Express API server** handling transactional operations (email verification).
+> The client is deployed on **GitHub Pages**. It talks to Firebase directly; the optional Express API server in `server/` is not deployed by CI and the client does not call it.
 
 ---
 
@@ -40,7 +40,7 @@ ClearMyMind uses **Firebase Authentication** with email/password.
 |------|--------|
 | 1 | Navigate to the live demo |
 | 2 | Click **Sign Up** and register with your email |
-| 3 | Verify your email via the confirmation link |
+| 3 | Verify your email via the confirmation link (sent by Firebase Authentication) |
 | 4 | Log in and start offloading |
 
 > ⚠️ There are no shared guest credentials — each user gets their own secure, isolated Firestore data tree. Registration is free and instant.
@@ -61,6 +61,7 @@ ClearMyMind uses **Firebase Authentication** with email/password.
 | **Color Tags** | Color-code individual name cards using a tag picker for visual categorization. |
 | **Random Pick 3** | Click 🎲 to randomly highlight 3 names from the current sheet — great for decision-making or delegation. |
 | **Copy / Load / Snapshot** | Export all data as a portable snapshot (clipboard). Paste it back anywhere to fully restore. |
+| **Memory Sheets** | A separate, long-term storage layer that auto-wipe, Blast and Clear All never touch. Copy or move session names (and the Bag) into a memory sheet, give each sheet its own icon, open it as a tab in the grid, restore the previous two versions of its names, and export to JSON or CSV. Deleted memory sheets go to a Trash and are purged after 30 days. |
 
 ### 🔒 Security Features
 
@@ -86,8 +87,9 @@ ClearMyMind uses **Firebase Authentication** with email/password.
 
 - **Firestore real-time sync** — all data persists and syncs across devices instantly.
 - **Per-user data isolation** — Firestore rules enforce strict `uid`-based access.
-- **Email verification** — required before any data loads; includes an "I've verified" check and password reset.
-- **Nothing stored on the device** — Firestore uses an in-memory cache, so names never touch the disk, and the security wipe really does leave nothing behind.
+- **Email verification** — required before any data loads; verification and password-reset emails are sent by Firebase Authentication; includes an "I've verified" check.
+- **Nothing stored on the device** — Firestore uses an in-memory cache, so names never touch the disk, and the security wipe really does leave nothing behind. (A leftover IndexedDB cache from older versions is cleared on start-up.)
+- **Installable PWA** — a web manifest and a service worker that caches only the app's own static files (never your data), so the app shell loads offline.
 
 ### 🛡️ Data-safety guarantees
 
@@ -96,7 +98,7 @@ ClearMyMind uses **Firebase Authentication** with email/password.
 - **Deletes really delete.** Removed colours, groups and sheets are removed from Firestore (they used to linger because of deep-merge writes).
 - **Validated input.** Pasted lists and snapshots are cleaned: length limits, control characters stripped, sheet/group ids allow-listed (blocks `__proto__` and reserved Firestore keys), colours allow-listed, size caps under Firestore's 1 MiB per document. Pasting a snapshot opens Load to confirm instead of merging silently.
 - **Undo for Clear All**, which now needs two clicks, and deleting a sheet also needs a second confirming click.
-- **CSV export is formula-safe.** Names starting with `= + - @` can't execute in Excel or Sheets.
+- **CSV export is formula-safe.** Memory Sheet CSV exports neutralise names starting with `= + - @` so they can't execute in Excel or Sheets.
 - **Account deletion checks your password first**, so data can't be wiped while the account survives.
 - **Content-Security-Policy** on the production build.
 
@@ -136,19 +138,20 @@ ClearMyMind uses **Firebase Authentication** with email/password.
 | Technology | Version | Purpose |
 |-----------|---------|---------|
 | **Node.js** | — | Runtime |
-| **Express** | 4 | REST API framework |
-| **Nodemailer** | 8 | SMTP email sending |
+| **Express** | 5 | REST API framework |
+| **firebase-admin** | 13 | Verifies Firebase ID tokens on every authenticated route |
+| **Nodemailer** | 10 | SMTP email sending |
 | **Brevo SMTP** | — | Transactional email provider |
-| **uuid** | 9 | Verification token generation |
-| **dotenv** | — | Environment variable management |
-| **Nodemon** | — | Dev server auto-reload |
+| **cors** | 2 | Origin allow-list (GitHub Pages + localhost in dev) |
+| **dotenv** | 17 | Environment variable management |
+| **Nodemon** | 3 | Dev server auto-reload |
 
 ### Database & Auth
 
 | Technology | Purpose |
 |-----------|---------|
 | **Firebase Firestore** | Real-time NoSQL database (primary data store) |
-| **Firebase Authentication** | Email/password user auth with email verification |
+| **Firebase Authentication** | Email/password user auth, email verification and password reset |
 | **Firestore Security Rules** | Per-user data isolation enforced at the DB layer |
 
 ### Deployment & Tooling
@@ -156,7 +159,7 @@ ClearMyMind uses **Firebase Authentication** with email/password.
 | Tool | Purpose |
 |------|---------|
 | **GitHub Pages** | Frontend hosting |
-| **GitHub Actions** | CI/CD pipeline (build + deploy on push) |
+| **GitHub Actions** | CI/CD pipeline: lint + build the client and deploy it to GitHub Pages on every push to `main` |
 | **Concurrently** | Run client + server dev servers simultaneously |
 | **Web Crypto API** | App Lock PIN hashing (salted PBKDF2-SHA256) |
 | **WebAuthn API** | Biometric registration and verification |
@@ -167,12 +170,20 @@ ClearMyMind uses **Firebase Authentication** with email/password.
 
 ```
 ClearMyMind/                        ← Monorepo root
-├── package.json                    ← Root scripts (dev, build, deploy)
+├── package.json                    ← Root scripts (dev, build, lint, preview, start:server)
+├── .github/workflows/deploy.yml    ← Lint, build and deploy the client to GitHub Pages
 │
 ├── client/                         ← React + Vite frontend (PWA)
 │   ├── index.html                  ← HTML shell + PWA meta tags
-│   ├── vite.config.js              ← Vite config (base path for GitHub Pages)
+│   ├── vite.config.js              ← Vite config (base path + production CSP meta tag)
+│   ├── eslint.config.js            ← ESLint config
 │   ├── .env.example                ← Firebase env template
+│   ├── public/
+│   │   ├── manifest.json           ← PWA manifest
+│   │   ├── service-worker.js       ← Caches static app files only (never data)
+│   │   ├── 404.html                ← Redirects unknown paths back to the app
+│   │   ├── favicon.svg
+│   │   └── icons/
 │   └── src/
 │       ├── App.jsx                 ← Root component, all state orchestration
 │       ├── App.module.css          ← Global layout & header styles
@@ -192,20 +203,23 @@ ClearMyMind/                        ← Monorepo root
 │       │   ├── BlastAnimation.jsx      ← Auto-wipe explosion animation
 │       │   ├── CongratsScreen.jsx      ← Post-wipe celebration screen
 │       │   ├── LoadModal.jsx           ← Paste/load names modal
+│       │   ├── MemoryPanel.jsx         ← Memory Sheets manager, trash, export, save prompt
 │       │   ├── MobileDragOverlay.jsx   ← Mobile long-press drag ghost
 │       │   └── TagPicker.jsx           ← Color picker for name cards
 │       │
 │       ├── hooks/
 │       │   ├── useFirebaseAuth.js      ← Firebase sign in/up/out/verify lifecycle
-│       │   ├── useFirestoreData.js     ← All Firestore CRUD (sheets, names, tags, groups, bag)
+│       │   ├── useFirestoreData.js     ← Session data state (sheets, names, tags, groups, bag)
+│       │   ├── useMemorySheets.js      ← Memory Sheets state (versions, trash, export)
 │       │   ├── useAuth.js              ← Device-level App Lock (PIN, biometric, wipe)
 │       │   ├── useAutoWipe.js          ← Auto-wipe timer state machine
 │       │   └── useTags.js              ← Tag/color helpers
 │       │
 │       ├── lib/
-│       │   ├── firebase.js             ← Firebase app initialization
-│       │   ├── auth.js                 ← Firebase Auth instance export
-│       │   └── db.js                   ← Firestore instance + listener management
+│       │   ├── firebase.js             ← Firebase init (memory-only Firestore cache)
+│       │   ├── auth.js                 ← Firebase Auth helpers (sign in/up, verify, reset, delete)
+│       │   ├── db.js                   ← Session data layer (users/{uid}/data/*)
+│       │   └── memoryDb.js             ← Memory Sheets data layer (users/{uid}/memory, memoryTrash)
 │       │
 │       └── utils/
 │           ├── crypto.js               ← PBKDF2 PIN hashing + WebAuthn biometric utils
@@ -214,7 +228,7 @@ ClearMyMind/                        ← Monorepo root
 │
 └── server/                         ← Express API server
     ├── index.js                    ← Express app entry point
-    ├── .env                        ← Server secrets (SMTP, URLs)
+    ├── .env.example                ← Server env template (copy to .env, git-ignored)
     └── src/
         ├── routes/
         │   ├── auth.routes.js          ← /api/auth/* (email verification)
@@ -230,12 +244,13 @@ ClearMyMind/                        ← Monorepo root
         │   └── mailer.js               ← Brevo SMTP email sender
         │
         ├── db/
-        │   └── store.js                ← Per-user JSON persistence (git-ignored)
+        │   └── store.js                ← Per-user JSON persistence in data.json (git-ignored)
         ├── middleware/
         │   ├── auth.js                 ← Firebase ID-token verification
         │   ├── security.js             ← Security headers + rate limiting
         │   └── errorHandler.js         ← Global 404 + error middleware
-        └── utils/                      ← Shared server utilities
+        └── utils/
+            └── date.js                 ← Date helpers
 ```
 
 ---
@@ -286,20 +301,24 @@ VITE_FIREBASE_PROJECT_ID=your_project_id
 VITE_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
 VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
 VITE_FIREBASE_APP_ID=your_app_id
-VITE_FIREBASE_MEASUREMENT_ID=G-XXXXXXXXXX
 ```
 
-### 4. Configure the Server (Brevo SMTP)
+### 4. Configure the Server (optional)
+
+The client works without the server. To run the API locally:
 
 ```bash
-cp server/.env.example server/.env   # or create manually
+cp server/.env.example server/.env
 ```
 
 Edit `server/.env`:
 
 ```env
 PORT=3001
-CLIENT_URL=http://localhost:5173
+NODE_ENV=development
+TRUST_PROXY=
+FIREBASE_PROJECT_ID=your_project_id
+CLIENT_URL=http://localhost:5173/clearmyMind
 
 SMTP_HOST=smtp-relay.brevo.com
 SMTP_PORT=587
@@ -323,7 +342,7 @@ npm run dev
 
 | Service | URL |
 |---------|-----|
-| Frontend (Vite) | http://localhost:5173 |
+| Frontend (Vite) | http://localhost:5173/clearmyMind/ |
 | Backend API | http://localhost:3001/api |
 | Health Check | http://localhost:3001/api/health |
 
@@ -341,13 +360,15 @@ npm run dev
 | `VITE_FIREBASE_STORAGE_BUCKET` | ✅ | Firebase Storage bucket |
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | ✅ | Firebase Cloud Messaging sender ID |
 | `VITE_FIREBASE_APP_ID` | ✅ | Firebase App ID |
-| `VITE_FIREBASE_MEASUREMENT_ID` | ⬜ | Google Analytics measurement ID |
+
+In CI these come from GitHub Actions secrets of the same names.
 
 ### Server (`server/.env`)
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `PORT` | ⬜ | Express server port (default: `3001`) |
+| `NODE_ENV` | ⬜ | `production` drops the localhost origins from the CORS allow-list |
 | `CLIENT_URL` | ✅ | Frontend URL used to build verification email links |
 | `SMTP_HOST` | ✅ | SMTP relay host (e.g., `smtp-relay.brevo.com`) |
 | `SMTP_PORT` | ✅ | SMTP port (typically `587` for STARTTLS) |
@@ -377,23 +398,28 @@ See [`server/README.md`](server/README.md) for the server's security model.
 │  └────┬─────┘  └──────────┘  └──────────┘  └────────┘  │
 │       │                                                 │
 │  ┌────▼────────────────────────────────────────────┐    │
-│  │           useFirestoreData (primary data hook)  │    │
-│  │    sheets · names · tags · groups · bag         │    │
+│  │  useFirestoreData (session)  useMemorySheets    │    │
+│  │  sheets·names·tags·groups·bag  memory·trash     │    │
 │  └────┬────────────────────────────────────────────┘    │
 └───────┼─────────────────────────────────────────────────┘
-        │ Firestore SDK (real-time listeners)
+        │ Firestore SDK (real-time listeners, memory-only cache)
         ▼
-┌───────────────────────┐        ┌────────────────────────┐
-│   Google Firestore    │        │  Express API Server    │
-│   (Primary Database)  │        │  (Transactional only)  │
-│                       │        │                        │
-│  /users/{uid}/        │        │  POST /api/auth/       │
-│    sheets             │        │    send-verification   │
-│    names              │        │  POST /api/auth/       │
-│    tags               │        │    resend-verification │
-│    groups             │        │                        │
-│    bag                │        │  → Nodemailer + Brevo  │
-└───────────────────────┘        └────────────────────────┘
+┌───────────────────────────┐    ┌────────────────────────────┐
+│     Google Firestore      │    │ Express API Server         │
+│     (Primary Database)    │    │ (optional, not called by   │
+│                           │    │  the client today)         │
+│ users/{uid}/data/         │    │ All routes but /health     │
+│   sheets  names  tags     │    │ need a Firebase ID token   │
+│   groups  bag   profile   │    │                            │
+│ users/{uid}/memory/{id}   │    │ POST /api/auth/send-       │
+│ users/{uid}/memoryTrash/  │    │      verification          │
+│                           │    │ POST /api/auth/resend-     │
+│                           │    │      verification          │
+│                           │    │ GET  /api/data/export      │
+│                           │    │ DEL  /api/data/reset       │
+│                           │    │ GET/PATCH /api/settings    │
+│                           │    │ GET  /api/health           │
+└───────────────────────────┘    └────────────────────────────┘
 ```
 
 ### Data Flow
@@ -402,7 +428,7 @@ See [`server/README.md`](server/README.md) for the server's security model.
 
 2. **App Lock Gate (optional):** If the user has enabled App Lock (opt-in), they must pass PIN or biometric auth before the app loads. This is device-local and separate from Firebase.
 
-3. **Firestore Sync:** Once authenticated, `useFirestoreData` opens real-time listeners on the user's Firestore document tree. All name operations (add, edit, remove, move, tag) write directly to Firestore — no local-first queue.
+3. **Firestore Sync:** Once authenticated, `useFirestoreData` reads the user's six session documents (`users/{uid}/data/*`) and opens real-time listeners; writes are blocked until that first read succeeds. All name operations (add, edit, remove, move, tag) write directly to Firestore — no local-first queue. `useMemorySheets` does the same for Memory Sheets, independently.
 
 4. **Smart Bar Dual Mode:** The input bar detects whether the typed query matches an existing name (→ search/highlight mode) or is new (→ add mode, `Enter` to confirm).
 
@@ -412,7 +438,7 @@ See [`server/README.md`](server/README.md) for the server's security model.
 
 ### Key Design Decisions
 
-- **Client-direct Firestore:** The client writes directly to Firestore (not through the Express server). The API server is in the "transactional only" lane — email, admin tasks — keeping latency near zero for normal operations.
+- **Client-direct Firestore:** The client writes directly to Firestore (not through the Express server), keeping latency near zero. The API server is outside the data path; it keeps its own small per-user JSON store and the client does not call it today.
 - **App Lock ≠ Firebase Auth:** Two independent security layers: Firebase handles identity; App Lock handles device-level privacy. They can be used independently.
 - **Security Wipe via hard reload:** Rather than clearing React state (which can be inconsistent), a wrong-password wipe forces a full reload. Firestore uses an in-memory cache, so no data survives on disk.
 - **CSS Modules everywhere:** No CSS-in-JS, no Tailwind. Pure scoped CSS modules keep bundle size minimal and styles predictable.
@@ -436,9 +462,9 @@ See [`server/README.md`](server/README.md) for the server's security model.
 
 - **Offline-first write queue** — Buffer writes locally when offline and sync when reconnected, rather than failing silently.
 - **Collaborative sheets** — Allow multiple users to share a sheet in real-time (Firestore already supports this with minimal rule changes).
-- **PWA full offline support** — Add a Service Worker for asset caching so the app loads fully offline.
+- **Offline data** — The service worker already caches the app shell; data still needs a connection because Firestore runs with an in-memory cache.
 - **Keyboard shortcuts panel** — A dedicated `?` help overlay listing all keyboard shortcuts.
-- **Export to CSV / Markdown** — Export a sheet's names as a formatted list for use outside the app.
+- **Export session sheets to CSV / Markdown** — Memory Sheets already export to JSON and CSV; extend this to session sheets.
 - **Drag reorder in grid** — Allow dragging name cards to reorder them within a sheet.
 - **Dark/light theme toggle** — Currently dark-only; add a light theme for daytime use.
 - **Recurring auto-wipe schedule** — Let users set a daily auto-wipe time rather than relying solely on the count threshold.
@@ -460,6 +486,7 @@ See [`server/README.md`](server/README.md) for the server's security model.
 | **Congrats Screen** | Post-wipe celebration view before returning to the empty grid |
 | **Settings Panel** | Slide-in drawer: account info, App Lock controls, data reset, sign out, delete account |
 | **Load Modal** | Full-screen paste area to load a name list or full snapshot |
+| **Memory Panel** | Memory Sheets manager: sheets, icons, version restore, trash, JSON/CSV export |
 
 ---
 
@@ -478,7 +505,7 @@ Contributions are welcome! Follow these steps:
 
 - Follow existing CSS Modules patterns — no inline styles except for dynamic values
 - Keep hooks focused on a single concern
-- All Firestore writes should go through `useFirestoreData` — never call Firestore directly from components
+- All Firestore writes should go through `useFirestoreData` (session data) or `useMemorySheets` (Memory Sheets) — never call Firestore directly from components
 - Do not commit `.env` files or Firebase credentials
 
 ---
